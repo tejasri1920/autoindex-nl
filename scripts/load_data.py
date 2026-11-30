@@ -31,6 +31,8 @@ def load_mcc(cur, path: str) -> int:
         "fips_code": df[fips_col].str.split(".").str[0].str.strip().str.zfill(5),
         "customers": pd.to_numeric(df[cust_col], errors="coerce"),
     }).dropna()
+    # Keep only real counties: MCC.csv ends with a "Grand Total" row that is not a county.
+    df = df[df["fips_code"].str.fullmatch(r"\d{5}")]
     cur.execute("DROP TABLE IF EXISTS mcc; CREATE TABLE mcc (fips_code VARCHAR(5) PRIMARY KEY, customers INTEGER)")
     df = df.drop_duplicates("fips_code")
     with cur.copy("COPY mcc (fips_code, customers) FROM STDIN") as cp:

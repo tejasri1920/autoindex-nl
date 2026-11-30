@@ -53,7 +53,7 @@ Rules:
 - Exactly one read-only SELECT statement. Never modify data.
 - Use only the columns above. Each row is one county at one 15-minute snapshot.
 - Filter dates with plain comparisons on the column, e.g.
-  timestamp >= '2022-07-01' AND timestamp < '2022-08-01'
+  timestamp >= '2025-07-01' AND timestamp < '2025-08-01'
   (do not wrap the column in functions like EXTRACT or DATE() in the WHERE clause).
 - Use the state's full name. Add LIMIT 100 to queries that list rows.
 
@@ -74,9 +74,16 @@ def to_sql(question: str) -> str:
     if config.LLM_PROVIDER == "anthropic":
         import anthropic
         client = anthropic.Anthropic()
-        msg = client.messages.create(model=config.ANTHROPIC_MODEL, max_tokens=600, temperature=0,
+        # Current Claude models do not accept temperature, and think before answering.
+        # effort "low" keeps that thinking short (fast, cheap) for a one-query task.
+        msg = client.messages.create(model=config.ANTHROPIC_MODEL, max_tokens=4000,
+                                     output_config={"effort": "low"},
                                      messages=[{"role": "user", "content": prompt}])
-        return _clean(msg.content[0].text)
+        if msg.stop_reason == "refusal":
+            raise RuntimeError("The model declined to answer this question.")
+        # The reply can contain a thinking block before the answer: take the text block.
+        text = next((b.text for b in msg.content if b.type == "text"), "")
+        return _clean(text)
     from openai import OpenAI
     client = OpenAI()
     resp = client.chat.completions.create(model=config.OPENAI_MODEL, temperature=0,

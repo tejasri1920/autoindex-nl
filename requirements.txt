@@ -2,7 +2,7 @@
 psycopg[binary]==3.3.9
 sqlglot==30.35.0
 streamlit==1.67.0
-pandas==3.1.2
+pandas==2.3.3   # 3.x DLLs are blocked by Windows Smart App Control on this PC
 matplotlib==3.11.2
 tabulate==0.10.0
 openai==3.60.0

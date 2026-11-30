@@ -37,9 +37,12 @@ python -m pytest tests             # guard tests, no database needed
 ```
 
 ### 3. Get the data
-Download the ORNL EAGLE-I historical county outage data:
-- `eaglei_outages_2025.csv` (county outage snapshots for 2025)
-- `MCC.csv` (customers per county)
+Download from the ORNL EAGLE-I county outage dataset on Figshare:
+https://doi.org/10.6084/m9.figshare.24237376
+(ORNL keeps adding newer years to this dataset; it now goes beyond the 2014–2022 years in the original paper.)
+- `eaglei_outages_2025.csv`: direct link https://ndownloader.figshare.com/files/62164877,
+  MD5 `cd2feb1282a42fb048cb6885398bc1cc` (1.4 GB, 30,482,141 rows, one row per county per 15-minute snapshot)
+- `MCC.csv`: customers per county
 
 Put both in a `data/` folder.
 

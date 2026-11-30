@@ -21,8 +21,8 @@ with st.sidebar:
         st.rerun()
 
 examples = [
-    "What was the peak number of customers without power in Cook County, Illinois during July 2022?",
-    "What was the largest single-county outage in Florida during September 2022?",
+    "What was the peak number of customers without power in Cook County, Illinois during July 2025?",
+    "What was the largest single-county outage in Florida during September 2025?",
     "How many snapshots in Texas had more than 10,000 customers out?",
 ]
 
@@ -37,7 +37,7 @@ else:
     sql_in = st.text_area("SQL", height=120, value=(
         "SELECT MAX(customers_out) FROM county_outage_events\n"
         "WHERE state = 'Illinois' AND county_name = 'Cook'\n"
-        "  AND timestamp >= '2022-07-01' AND timestamp < '2022-08-01'"))
+        "  AND timestamp >= '2025-07-01' AND timestamp < '2025-08-01'"))
     if st.button("Run", type="primary"):
         with st.spinner("Checking, running and profiling..."):
             st.session_state["res"] = pipeline.run_sql(sql_in, auto_tune=auto_tune)
