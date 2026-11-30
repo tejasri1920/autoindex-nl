@@ -1,0 +1,243 @@
+repeat,id,question,generated_sql,guard,correct,error
+1,Q1,"What was the peak number of customers without power in Cook County, Illinois during July 2025?","SELECT MAX(customers_out) AS peak_customers_out
+FROM county_outage_events
+WHERE state = 'Illinois'
+  AND county_name = 'Cook'
+  AND timestamp >= '2025-07-01'
+  AND timestamp < '2025-08-01'",allowed,True,
+1,Q2,"What is the total of customers_out across all snapshots for Harris County, Texas in February 2025?","SELECT SUM(customers_out) AS total_customers_out
+FROM county_outage_events
+WHERE state = 'Texas'
+  AND county_name = 'Harris'
+  AND timestamp >= '2025-02-01'
+  AND timestamp < '2025-03-01'",allowed,True,
+1,Q3,"What was the average number of customers out in Los Angeles County, California in 2025?",SELECT AVG(customers_out) AS avg_customers_out FROM county_outage_events WHERE state = 'California' AND county_name = 'Los Angeles' AND timestamp >= '2025-01-01' AND timestamp < '2026-01-01',allowed,True,
+1,Q4,What was the largest single-county outage in Florida during September 2025?,"SELECT county_name, fips_code, timestamp, customers_out, customers_tracked
+FROM county_outage_events
+WHERE state = 'Florida'
+  AND timestamp >= '2025-09-01'
+  AND timestamp < '2025-10-01'
+ORDER BY customers_out DESC
+LIMIT 1",allowed,False,
+1,Q5,"How many snapshots in Texas had more than 10,000 customers out?","Each row is one county at one snapshot, so ""snapshots"" is ambiguous. I read it as distinct 15-minute snapshot timestamps in which Texas had more than 10,000 customers out in total across its counties.
+
+SELECT COUNT(*) AS snapshots
+FROM (
+  SELECT timestamp
+  FROM county_outage_events
+  WHERE state = 'Texas'
+  GROUP BY timestamp
+  HAVING SUM(customers_out) > 10000
+) t","blocked: Could not parse SQL: Invalid expression / Unexpected token. Line 1, Col: 11.",False,
+1,Q6,"Show the outage records for FIPS code 17031 from December 1 to December 7, 2025.","SELECT record_id, timestamp, state, county_name, fips_code, customers_out, customers_tracked, source
+FROM county_outage_events
+WHERE fips_code = '17031'
+  AND timestamp >= '2025-12-01'
+  AND timestamp < '2025-12-08'
+ORDER BY timestamp
+LIMIT 100",allowed,False,
+1,Q7,What were the 10 largest outage snapshots in Ohio in June 2025?,"SELECT record_id, timestamp, county_name, fips_code, customers_out, customers_tracked FROM county_outage_events WHERE state = 'Ohio' AND timestamp >= '2025-06-01' AND timestamp < '2025-07-01' ORDER BY customers_out DESC LIMIT 10",allowed,False,
+1,Q8,"What was the highest percentage of customers without power in Miami-Dade County, Florida in September 2025?","SELECT MAX(customers_out * 100.0 / customers_tracked) AS max_pct_out
+FROM county_outage_events
+WHERE state = 'Florida'
+  AND county_name = 'Miami-Dade'
+  AND timestamp >= '2025-09-01'
+  AND timestamp < '2025-10-01'
+  AND customers_tracked IS NOT NULL
+  AND customers_tracked > 0",allowed,True,
+1,Q9,How many outage snapshots are there for New York state?,SELECT COUNT(*) AS snapshot_count FROM county_outage_events WHERE state = 'New York',allowed,True,
+1,Q10,"What was the highest total number of customers out across all counties at any single moment on December 24, 2025?","SELECT timestamp, SUM(customers_out) AS total_customers_out
+FROM county_outage_events
+WHERE timestamp >= '2025-12-24' AND timestamp < '2025-12-25'
+GROUP BY timestamp
+ORDER BY total_customers_out DESC
+LIMIT 1",allowed,False,
+1,Q11,"Which county in Illinois had the highest single outage in 2025, and how many customers were out?","SELECT county_name, customers_out, timestamp
+FROM county_outage_events
+WHERE state = 'Illinois'
+  AND timestamp >= '2025-01-01' AND timestamp < '2026-01-01'
+ORDER BY customers_out DESC
+LIMIT 1",allowed,False,
+1,Q12,"What was the average number of customers out in Kings County, New York in January 2025?","SELECT AVG(customers_out) AS avg_customers_out
+FROM county_outage_events
+WHERE state = 'New York'
+  AND county_name = 'Kings'
+  AND timestamp >= '2025-01-01'
+  AND timestamp < '2025-02-01'",allowed,True,
+1,Q13,"What was the maximum number of customers out in Franklin County, Ohio in March 2025?","SELECT MAX(customers_out) AS max_customers_out
+FROM county_outage_events
+WHERE state = 'Ohio'
+  AND county_name = 'Franklin'
+  AND timestamp >= '2025-03-01'
+  AND timestamp < '2025-04-01'",allowed,True,
+1,Q14,"Give the daily peak customers out in Cook County, Illinois for each day of July 2025.","SELECT date_trunc('day', timestamp AT TIME ZONE 'UTC') AS day, MAX(customers_out) AS peak_customers_out
+FROM county_outage_events
+WHERE state = 'Illinois'
+  AND county_name = 'Cook'
+  AND timestamp >= '2025-07-01' AND timestamp < '2025-08-01'
+GROUP BY 1
+ORDER BY 1
+LIMIT 100",allowed,False,
+1,Q15,"How many snapshots in Harris County, Texas had more than 1,000 customers out?","SELECT COUNT(*) AS snapshot_count
+FROM county_outage_events
+WHERE state = 'Texas'
+  AND county_name = 'Harris'
+  AND customers_out > 1000",allowed,True,
+2,Q1,"What was the peak number of customers without power in Cook County, Illinois during July 2025?","SELECT MAX(customers_out) AS peak_customers_out
+FROM county_outage_events
+WHERE state = 'Illinois'
+  AND county_name = 'Cook'
+  AND timestamp >= '2025-07-01'
+  AND timestamp < '2025-08-01'",allowed,True,
+2,Q2,"What is the total of customers_out across all snapshots for Harris County, Texas in February 2025?","SELECT SUM(customers_out) AS total_customers_out
+FROM county_outage_events
+WHERE state = 'Texas'
+  AND county_name = 'Harris'
+  AND timestamp >= '2025-02-01'
+  AND timestamp < '2025-03-01'",allowed,True,
+2,Q3,"What was the average number of customers out in Los Angeles County, California in 2025?","SELECT AVG(customers_out) AS avg_customers_out
+FROM county_outage_events
+WHERE state = 'California'
+  AND county_name = 'Los Angeles'
+  AND timestamp >= '2025-01-01'
+  AND timestamp < '2026-01-01'",allowed,True,
+2,Q4,What was the largest single-county outage in Florida during September 2025?,"SELECT county_name, fips_code, timestamp, customers_out, customers_tracked
+FROM county_outage_events
+WHERE state = 'Florida'
+  AND timestamp >= '2025-09-01'
+  AND timestamp < '2025-10-01'
+ORDER BY customers_out DESC
+LIMIT 1",allowed,False,
+2,Q5,"How many snapshots in Texas had more than 10,000 customers out?",SELECT COUNT(*) AS snapshot_count FROM county_outage_events WHERE state = 'Texas' AND customers_out > 10000,allowed,True,
+2,Q6,"Show the outage records for FIPS code 17031 from December 1 to December 7, 2025.","SELECT record_id, timestamp, state, county_name, fips_code, customers_out, customers_tracked, source
+FROM county_outage_events
+WHERE fips_code = '17031'
+  AND timestamp >= '2025-12-01'
+  AND timestamp < '2025-12-08'
+ORDER BY timestamp
+LIMIT 100",allowed,False,
+2,Q7,What were the 10 largest outage snapshots in Ohio in June 2025?,"SELECT record_id, timestamp, county_name, fips_code, customers_out, customers_tracked
+FROM county_outage_events
+WHERE state = 'Ohio'
+  AND timestamp >= '2025-06-01' AND timestamp < '2025-07-01'
+ORDER BY customers_out DESC
+LIMIT 10",allowed,False,
+2,Q8,"What was the highest percentage of customers without power in Miami-Dade County, Florida in September 2025?","SELECT MAX(100.0 * customers_out / customers_tracked) AS max_pct_out
+FROM county_outage_events
+WHERE state = 'Florida'
+  AND county_name = 'Miami-Dade'
+  AND timestamp >= '2025-09-01'
+  AND timestamp < '2025-10-01'
+  AND customers_tracked IS NOT NULL
+  AND customers_tracked > 0",allowed,True,
+2,Q9,How many outage snapshots are there for New York state?,SELECT COUNT(*) AS snapshot_count FROM county_outage_events WHERE state = 'New York',allowed,True,
+2,Q10,"What was the highest total number of customers out across all counties at any single moment on December 24, 2025?","SELECT timestamp, SUM(customers_out) AS total_customers_out
+FROM county_outage_events
+WHERE timestamp >= '2025-12-24' AND timestamp < '2025-12-25'
+GROUP BY timestamp
+ORDER BY total_customers_out DESC
+LIMIT 1",allowed,False,
+2,Q11,"Which county in Illinois had the highest single outage in 2025, and how many customers were out?","SELECT county_name, customers_out, timestamp
+FROM county_outage_events
+WHERE state = 'Illinois'
+  AND timestamp >= '2025-01-01' AND timestamp < '2026-01-01'
+ORDER BY customers_out DESC
+LIMIT 1",allowed,False,
+2,Q12,"What was the average number of customers out in Kings County, New York in January 2025?",SELECT AVG(customers_out) AS avg_customers_out FROM county_outage_events WHERE state = 'New York' AND county_name = 'Kings' AND timestamp >= '2025-01-01' AND timestamp < '2025-02-01',allowed,True,
+2,Q13,"What was the maximum number of customers out in Franklin County, Ohio in March 2025?","SELECT MAX(customers_out) AS max_customers_out
+FROM county_outage_events
+WHERE state = 'Ohio'
+  AND county_name = 'Franklin'
+  AND timestamp >= '2025-03-01'
+  AND timestamp < '2025-04-01'",allowed,True,
+2,Q14,"Give the daily peak customers out in Cook County, Illinois for each day of July 2025.","SELECT date_trunc('day', timestamp AT TIME ZONE 'UTC')::date AS day, MAX(customers_out) AS peak_customers_out
+FROM county_outage_events
+WHERE state = 'Illinois'
+  AND county_name = 'Cook'
+  AND timestamp >= '2025-07-01' AND timestamp < '2025-08-01'
+GROUP BY 1
+ORDER BY 1
+LIMIT 100",allowed,False,
+2,Q15,"How many snapshots in Harris County, Texas had more than 1,000 customers out?","SELECT COUNT(*) AS snapshot_count
+FROM county_outage_events
+WHERE state = 'Texas'
+  AND county_name = 'Harris'
+  AND customers_out > 1000",allowed,True,
+3,Q1,"What was the peak number of customers without power in Cook County, Illinois during July 2025?","SELECT MAX(customers_out) AS peak_customers_out
+FROM county_outage_events
+WHERE state = 'Illinois'
+  AND county_name = 'Cook'
+  AND timestamp >= '2025-07-01'
+  AND timestamp < '2025-08-01'",allowed,True,
+3,Q2,"What is the total of customers_out across all snapshots for Harris County, Texas in February 2025?","SELECT SUM(customers_out) AS total_customers_out
+FROM county_outage_events
+WHERE state = 'Texas'
+  AND county_name = 'Harris'
+  AND timestamp >= '2025-02-01'
+  AND timestamp < '2025-03-01'",allowed,True,
+3,Q3,"What was the average number of customers out in Los Angeles County, California in 2025?",SELECT AVG(customers_out) AS avg_customers_out FROM county_outage_events WHERE state = 'California' AND county_name = 'Los Angeles' AND timestamp >= '2025-01-01' AND timestamp < '2026-01-01',allowed,True,
+3,Q4,What was the largest single-county outage in Florida during September 2025?,"SELECT county_name, fips_code, timestamp, customers_out FROM county_outage_events WHERE state = 'Florida' AND timestamp >= '2025-09-01' AND timestamp < '2025-10-01' ORDER BY customers_out DESC LIMIT 1",allowed,False,
+3,Q5,"How many snapshots in Texas had more than 10,000 customers out?","Each row is one county at one snapshot, so ""snapshots"" is ambiguous. I'll count distinct snapshot timestamps in which the Texas total exceeded 10,000 customers out.
+
+SELECT COUNT(*) AS snapshots
+FROM (
+  SELECT timestamp
+  FROM county_outage_events
+  WHERE state = 'Texas'
+  GROUP BY timestamp
+  HAVING SUM(customers_out) > 10000
+) t",blocked: Could not parse SQL: Error tokenizing ' timestamp,False,
+3,Q6,"Show the outage records for FIPS code 17031 from December 1 to December 7, 2025.","SELECT record_id, timestamp, state, county_name, fips_code, customers_out, customers_tracked, source
+FROM county_outage_events
+WHERE fips_code = '17031'
+  AND timestamp >= '2025-12-01'
+  AND timestamp < '2025-12-08'
+ORDER BY timestamp
+LIMIT 100",allowed,False,
+3,Q7,What were the 10 largest outage snapshots in Ohio in June 2025?,"SELECT record_id, timestamp, county_name, fips_code, customers_out, customers_tracked
+FROM county_outage_events
+WHERE state = 'Ohio'
+  AND timestamp >= '2025-06-01' AND timestamp < '2025-07-01'
+ORDER BY customers_out DESC
+LIMIT 10",allowed,False,
+3,Q8,"What was the highest percentage of customers without power in Miami-Dade County, Florida in September 2025?","SELECT MAX(100.0 * customers_out / customers_tracked) AS max_pct_out
+FROM county_outage_events
+WHERE state = 'Florida'
+  AND county_name = 'Miami-Dade'
+  AND timestamp >= '2025-09-01'
+  AND timestamp < '2025-10-01'
+  AND customers_tracked IS NOT NULL
+  AND customers_tracked > 0",allowed,True,
+3,Q9,How many outage snapshots are there for New York state?,SELECT COUNT(*) AS snapshot_count FROM county_outage_events WHERE state = 'New York',allowed,True,
+3,Q10,"What was the highest total number of customers out across all counties at any single moment on December 24, 2025?","SELECT timestamp, SUM(customers_out) AS total_customers_out
+FROM county_outage_events
+WHERE timestamp >= '2025-12-24' AND timestamp < '2025-12-25'
+GROUP BY timestamp
+ORDER BY total_customers_out DESC
+LIMIT 1",allowed,False,
+3,Q11,"Which county in Illinois had the highest single outage in 2025, and how many customers were out?","SELECT county_name, customers_out, timestamp
+FROM county_outage_events
+WHERE state = 'Illinois'
+  AND timestamp >= '2025-01-01' AND timestamp < '2026-01-01'
+ORDER BY customers_out DESC
+LIMIT 1",allowed,False,
+3,Q12,"What was the average number of customers out in Kings County, New York in January 2025?",SELECT AVG(customers_out) AS avg_customers_out FROM county_outage_events WHERE state = 'New York' AND county_name = 'Kings' AND timestamp >= '2025-01-01' AND timestamp < '2025-02-01',allowed,True,
+3,Q13,"What was the maximum number of customers out in Franklin County, Ohio in March 2025?","SELECT MAX(customers_out) AS max_customers_out
+FROM county_outage_events
+WHERE state = 'Ohio'
+  AND county_name = 'Franklin'
+  AND timestamp >= '2025-03-01'
+  AND timestamp < '2025-04-01'",allowed,True,
+3,Q14,"Give the daily peak customers out in Cook County, Illinois for each day of July 2025.","SELECT date_trunc('day', timestamp AT TIME ZONE 'UTC')::date AS day, MAX(customers_out) AS peak_customers_out
+FROM county_outage_events
+WHERE state = 'Illinois'
+  AND county_name = 'Cook'
+  AND timestamp >= '2025-07-01' AND timestamp < '2025-08-01'
+GROUP BY 1
+ORDER BY 1
+LIMIT 100",allowed,False,
+3,Q15,"How many snapshots in Harris County, Texas had more than 1,000 customers out?","SELECT COUNT(*) AS snapshot_count
+FROM county_outage_events
+WHERE state = 'Texas'
+  AND county_name = 'Harris'
+  AND customers_out > 1000",allowed,True,

@@ -1,0 +1,17 @@
+id,flagged,flag_reason,decision,columns,est_reduction_pct,index_name,build_ms,index_size_mb,reason
+S-1w,True,"Seq Scan with cost 531,196 > 5,000 and time 727.2 ms > 150 ms",built,"state, timestamp",75.5,idx_auto_state_timestamp,31104.016999999658,263.348224,Estimated cost drop 75% > 50%.
+Q1,False,No full-table scan,not flagged (index already used),,,,,,
+Q2,False,No full-table scan,not flagged (index already used),,,,,,
+Q3,False,No full-table scan,not flagged (index already used),,,,,,
+Q4,False,No full-table scan,not flagged (index already used),,,,,,
+Q5,False,No full-table scan,not flagged (index already used),,,,,,
+Q6,True,"Seq Scan with cost 531,841 > 5,000 and time 802.1 ms > 150 ms",built,"fips_code, timestamp",99.9,idx_auto_fips_code_timestamp,48802.48960000063,899.284992,Estimated cost drop 100% > 50%.
+Q7,False,No full-table scan,not flagged (index already used),,,,,,
+Q8,False,No full-table scan,not flagged (index already used),,,,,,
+Q9,False,No full-table scan,not flagged (index already used),,,,,,
+Q10,True,"Seq Scan with cost 509,051 > 5,000 and time 955.7 ms > 150 ms",built,timestamp,99.5,idx_auto_timestamp,11540.318500001376,206.635008,Estimated cost drop 99% > 50%.
+Q11,False,No full-table scan,not flagged (index already used),,,,,,
+Q12,False,No full-table scan,not flagged (index already used),,,,,,
+Q13,False,No full-table scan,not flagged (index already used),,,,,,
+Q14,False,No full-table scan,not flagged (index already used),,,,,,
+Q15,False,No full-table scan,not flagged (index already used),,,,,,

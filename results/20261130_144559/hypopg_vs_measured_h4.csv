@@ -1,0 +1,4 @@
+id,index_name,est_reduction_pct,before_ms,after_ms,measured_drop_pct
+S-1w,idx_auto_state_timestamp,75.5,956.057,30.669,96.7921368705004
+Q6,idx_auto_fips_code_timestamp,99.9,942.194,0.24,99.97452753891449
+Q10,idx_auto_timestamp,99.5,769.795,13.152,98.29149318974532
