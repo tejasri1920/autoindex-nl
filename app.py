@@ -64,8 +64,8 @@ if res:
         c1, c2, c3, c4, c5 = st.columns(5)
         c1.metric("Execution time", f"{p.execution_ms:,.1f} ms")
         c2.metric("Planner cost", f"{p.total_cost:,.0f}")
-        c3.metric("Pages from cache", f"{p.shared_hit_blocks:,}")
-        c4.metric("Pages from disk", f"{p.shared_read_blocks:,}")
+        c3.metric("Pages in PostgreSQL's cache", f"{p.shared_hit_blocks:,}")
+        c4.metric("Pages not in PostgreSQL's cache", f"{p.shared_read_blocks:,}")
         c5.metric("Cache hit ratio", "n/a" if p.hit_ratio is None else f"{p.hit_ratio:.1%}")
         st.write(f"**Scan:** {p.scan_summary}  ·  **Verdict:** {p.reason}")
         with st.expander("Full EXPLAIN plan (JSON)"):

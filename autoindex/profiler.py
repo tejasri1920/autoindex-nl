@@ -2,7 +2,8 @@
 
 Runs the query with EXPLAIN (ANALYZE, BUFFERS, FORMAT JSON) and pulls out the numbers
 the tuning agent needs: scan types, planner cost, real execution time, and how many
-data pages came from the memory cache (hit) versus disk (read).
+data pages were in PostgreSQL's cache (hit) versus not in PostgreSQL's cache (read; these may
+still come from the operating system's file cache rather than the physical disk).
 """
 from dataclasses import dataclass, field
 from . import config, db

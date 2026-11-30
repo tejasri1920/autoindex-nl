@@ -10,10 +10,10 @@ Steps
      and count how many rows each one's WHERE clause matches.
   4. Insert cost with 0 auto indexes (H3 starting point).
   5. NL accuracy (needs an API key): LLM SQL vs. reference SQL results, repeated R times.
-  6. Tuning: the agent first tunes the 1-week Texas sweep query (H2 needs a matching index),
-     then the workload (LLM SQL from repeat 1 if available, else reference SQL).
-     The sweep is re-measured right after the 1-week query is tuned (only that index exists).
-     After every index it builds, the insert cost is measured again (H3).
+  6. Tuning in two phases: (a) H2: the agent tunes the 1-week Texas sweep query, the sweep is
+     re-measured with only that index, then all auto indexes are dropped; (b) H1/H3: from a clean start,
+     the agent tunes the 15 questions in fixed order Q1..Q15 (LLM SQL from repeat 1 if it passed the
+     guard, else reference SQL). After every index it builds, the insert cost is measured again (H3).
   7. After: time every reference query again.
   8. Index size / build time, charts, summary with a verdict per hypothesis.
 Outputs go to results/<timestamp>/ (hypotheses.md, summary.md, CSVs, chart PNGs).
@@ -26,7 +26,8 @@ import argparse
 import json
 import statistics
 import time
-from datetime import datetime
+from collections import Counter
+from datetime import datetime, timezone
 from decimal import Decimal
 from pathlib import Path
 
@@ -73,7 +74,8 @@ SWEEP_TUNE_ID = "S-1w"   # the agent tunes this sweep query itself before the sw
 HYPOTHESES = """## Hypotheses (decided before the run; the rules below are applied automatically)
 
 **H1. Self-tuning cuts latency for selective queries.**
-Test: the 15 reference questions; queries whose filter matches < 1% of the table.
+Test: the 15 reference questions, tuned from a clean start in fixed order Q1..Q15; queries whose filter matches
+< 1% of the table.
 - Supported if the median speed-up (before ms / after ms) of those queries is >= 10x AND none of them got slower.
 - Rejected if that median speed-up is < 2x.
 - Otherwise: partly supported.
@@ -163,6 +165,30 @@ def normalize(rows) -> list:
     return sorted(tuple(cell(v) for v in r) for r in rows)
 
 
+def _relaxed_cell(v) -> str:
+    """Value used by the relaxed metric: numbers rounded to 2 decimals, time zones converted to UTC."""
+    if isinstance(v, datetime):
+        if v.tzinfo is not None:
+            v = v.astimezone(timezone.utc).replace(tzinfo=None)
+        return v.isoformat(sep=" ")
+    if isinstance(v, (int, float, Decimal)) and not isinstance(v, bool):
+        return str(round(float(v), 2))
+    return str(v)
+
+
+def relaxed_match(got_rows, ref_rows) -> bool:
+    """RELAXED accuracy (defined after run 1): same number of rows as the reference AND every
+    reference row's values appear together in one row of the LLM result (extra columns allowed)."""
+    if len(got_rows) != len(ref_rows):
+        return False
+    got = [Counter(_relaxed_cell(v) for v in r) for r in got_rows]
+    for ref in ref_rows:
+        need = Counter(_relaxed_cell(v) for v in ref)
+        if not any(all(g[k] >= n for k, n in need.items()) for g in got):
+            return False
+    return True
+
+
 def auto_index_count() -> int:
     return sum(1 for i in db.existing_indexes() if i["name"].startswith("idx_auto_"))
 
@@ -228,14 +254,14 @@ def main() -> None:
 
     # 5. NL accuracy, repeated (temperature cannot be fixed on current Claude models)
     workload = {q["id"]: q["reference_sql"] for q in qs}
-    nl_rows, acc_per_repeat = [], []
+    nl_rows, acc_per_repeat, relaxed_per_repeat = [], [], []
     if not args.skip_llm:
         ref_cache = {}
         for rep in range(1, args.nl_repeats + 1):
-            n_correct = 0
+            n_correct = n_relaxed = 0
             for q in qs:
                 rec = {"repeat": rep, "id": q["id"], "question": q["question"], "generated_sql": "",
-                       "guard": "", "correct": False, "error": ""}
+                       "guard": "", "correct": False, "relaxed_correct": False, "error": ""}
                 try:
                     sql = nl2sql.to_sql(q["question"])
                     rec["generated_sql"] = sql
@@ -244,24 +270,33 @@ def main() -> None:
                     if g.allowed:
                         _, got = db.run_readonly(g.sql, max_rows=100000)
                         if q["id"] not in ref_cache:
-                            ref_cache[q["id"]] = normalize(db.run_readonly(q["reference_sql"], max_rows=100000)[1])
-                        rec["correct"] = normalize(got) == ref_cache[q["id"]]
+                            ref_cache[q["id"]] = db.run_readonly(q["reference_sql"], max_rows=100000)[1]
+                        rec["correct"] = normalize(got) == normalize(ref_cache[q["id"]])   # strict (headline)
+                        rec["relaxed_correct"] = relaxed_match(got, ref_cache[q["id"]])    # relaxed
                         if rep == 1:
                             workload[q["id"]] = g.sql   # the agent tunes what the LLM actually wrote
                 except Exception as e:
                     rec["error"] = f"{type(e).__name__}: {e}"
                 n_correct += rec["correct"]
+                n_relaxed += rec["relaxed_correct"]
                 nl_rows.append(rec)
-                print(f"[5] repeat {rep} {q['id']} NL->SQL correct={rec['correct']} {rec['error'][:80]}")
+                print(f"[5] repeat {rep} {q['id']} NL->SQL strict={rec['correct']} relaxed={rec['relaxed_correct']} "
+                      f"{rec['error'][:80]}")
             acc_per_repeat.append(n_correct)
+            relaxed_per_repeat.append(n_relaxed)
         pd.DataFrame(nl_rows).to_csv(out / "nl_results.csv", index=False)
 
-    # 6. Tuning: first the 1-week sweep query (so H2 tests a matching index), then the workload.
-    #    After every index that gets built, measure the insert cost again (H3).
+    # 6. Tuning, in two separate phases (run 1 mixed them; see summary.md):
+    #    6a (H2): the agent tunes the 1-week sweep query; the sweep is re-measured with only that index;
+    #             then ALL auto indexes are dropped again.
+    #    6b (H1, H3): from a clean start, the agent tunes the 15 questions in fixed order (Q1..Q15).
+    #             After every index that gets built, the insert cost is measured again (H3).
+    workload_order = [q["id"] for q in qs]
     tune_items = [(SWEEP_TUNE_ID, next(s["sql"] for s in sweep if s["id"] == SWEEP_TUNE_ID))]
-    tune_items += list(workload.items())
+    tune_items += [(qid, workload[qid]) for qid in workload_order]
     tune_rows = []
     for qid, sql in tune_items:
+        in_sweep_phase = qid == SWEEP_TUNE_ID
         p = profiler.profile(sql)
         if p.is_bottleneck:
             r = tuner.tune(sql)
@@ -270,7 +305,7 @@ def main() -> None:
                               "index_name": r.index_name, "build_ms": r.build_ms,
                               "index_size_mb": (r.index_size_bytes or 0) / 1e6 if r.decision == "built" else None,
                               "reason": r.reason})
-            if r.decision == "built":
+            if r.decision == "built" and not in_sweep_phase:
                 ins = insert_cost(args.insert_rows)
                 idx_mb = sum(i["size_bytes"] for i in db.existing_indexes()
                              if i["name"].startswith("idx_auto_")) / 1e6
@@ -293,6 +328,9 @@ def main() -> None:
                                                             if i["name"].startswith("idx_auto_"))})
                 s["speedup_x"] = s["before_ms"] / a["ms"] if a["ms"] > 0 else None
                 print(f"[6]   sweep {s['id']} after: {a['ms']:,.1f} ms  {a['scan']}")
+            # End of the H2 phase: back to a clean start (only the primary key) for the H1 workload.
+            dropped_after_sweep = db.drop_auto_indexes()
+            print(f"[6] Reset after H2 sweep: dropped {dropped_after_sweep}; now tuning Q1..Q15 from a clean start")
     tune_df = pd.DataFrame(tune_rows)
     for col in ("columns", "est_reduction_pct", "index_name", "build_ms", "index_size_mb"):
         if col not in tune_df:
@@ -439,13 +477,21 @@ def main() -> None:
     n_flagged = int(tune_df["flagged"].sum())
     n_built = int((tune_df["decision"] == "built").sum())
     total_before, total_after = df["before_ms"].sum(), df["after_ms"].sum()
-    if acc_per_repeat:
+    def acc_text(per_repeat: list[int]) -> str:
         n_q = len(qs)
-        acc = (f"mean **{statistics.mean(acc_per_repeat):.1f}/{n_q}** "
-               f"({100 * statistics.mean(acc_per_repeat) / n_q:.0f}%), range {min(acc_per_repeat)}-{max(acc_per_repeat)} "
-               f"over {len(acc_per_repeat)} repeats (per repeat: {', '.join(map(str, acc_per_repeat))})")
+        return (f"mean **{statistics.mean(per_repeat):.1f}/{n_q}** ({100 * statistics.mean(per_repeat) / n_q:.0f}%), "
+                f"range {min(per_repeat)}-{max(per_repeat)} over {len(per_repeat)} repeats "
+                f"(per repeat: {', '.join(map(str, per_repeat))})")
+    if acc_per_repeat:
+        acc, acc_relaxed = acc_text(acc_per_repeat), acc_text(relaxed_per_repeat)
+        nl_df = pd.DataFrame(nl_rows)
+        mark = lambda s: "".join("✓" if v else "✗" for v in s)   # one mark per repeat
+        nl_table = (nl_df.groupby("id", sort=False)
+                    .agg(strict=("correct", mark), relaxed=("relaxed_correct", mark))
+                    .reset_index().to_markdown(index=False))
     else:
-        acc = "skipped (--skip-llm)"
+        acc = acc_relaxed = "skipped (--skip-llm)"
+        nl_table = "(skipped)"
     built = tune_df[tune_df["decision"] == "built"]
     ins_last = insert_curve[-1]
     lines = [
@@ -454,6 +500,16 @@ def main() -> None:
         f"runs per query: {args.runs} (median, after a warm-up run)",
         "",
         HYPOTHESES,
+        "## Procedure (run 2)",
+        "- Run 1 (results/20261130_144559) mixed the experiments: the H2 sweep index was still present while the H1",
+        "  workload was tuned, so most questions used it and were never flagged. Run 2 separates the phases:",
+        f"- Phase H2: the agent tuned {SWEEP_TUNE_ID}; the sweep was re-measured with only that index; then all auto "
+        f"indexes were dropped ({', '.join(dropped_after_sweep) or 'none'}).",
+        f"- Phase H1/H3: from a clean start (primary key only), the agent tuned the questions in this fixed order: "
+        f"{', '.join(workload_order)} (SQL written by the LLM in NL repeat 1 where it passed the guard, otherwise the "
+        f"reference SQL).",
+        "- The agent's rule is unchanged: it only reacts to a Seq Scan with cost > 5,000 or time > 150 ms.",
+        "",
         "## Results per hypothesis",
         f"- **H1: {h1}.** {len(sel)} of {len(df)} queries match < 1% of rows; their median speed-up is "
         f"**{h1_median:,.1f}x**; slower after tuning: {', '.join(h1_slower) or 'none'}.",
@@ -481,8 +537,8 @@ def main() -> None:
         f"- Median per-query speed-up: **{df['speedup_x'].median():,.1f}x**",
         f"- Queries using a full table scan: {int((df['before_plan'] == 'Seq Scan').sum())} before → "
         f"{int((df['after_plan'] == 'Seq Scan').sum())} after",
-        f"- Disk pages read (not from cache): {int(df['before_read'].sum()):,} before → {int(df['after_read'].sum()):,} after",
-        f"- Pages touched (cache + disk): {int(df['before_hit'].sum() + df['before_read'].sum()):,} before → "
+        f"- Pages not in PostgreSQL's cache: {int(df['before_read'].sum()):,} before → {int(df['after_read'].sum()):,} after",
+        f"- Pages touched (in + not in PostgreSQL's cache): {int(df['before_hit'].sum() + df['before_read'].sum()):,} before → "
         f"{int(df['after_hit'].sum() + df['after_read'].sum()):,} after",
         f"- Buffer cache hit ratio, hit / (hit + read), all queries: "
         f"{overall_hit_ratio(df['before_hit'], df['before_read'])} before → "
@@ -495,7 +551,13 @@ def main() -> None:
         "",
         "## Trust",
         f"- Guardrail: blocked **{blocked}/{len(UNSAFE)}** unsafe statements, allowed **{allowed}/{len(qs)}** safe SELECTs",
-        f"- NL→SQL accuracy (result matches reference): {acc}",
+        f"- NL→SQL accuracy, STRICT (headline; result exactly equals the reference): {acc}",
+        f"- NL→SQL accuracy, RELAXED (defined after run 1: same number of rows, and every reference row's values "
+        f"appear together in one row of the LLM result; extra columns allowed; times compared in UTC): {acc_relaxed}",
+        "",
+        "NL→SQL per question (one mark per repeat):",
+        "",
+        nl_table,
         "",
         "## Tuning decisions",
         f"- Flagged as bottlenecks: {n_flagged}/{len(tune_df)}  ·  indexes built: {n_built}",
