@@ -11,7 +11,7 @@ if _env.exists():
             k, v = line.split("=", 1)
             os.environ.setdefault(k.strip(), v.strip().strip('"').strip("'"))
 
-DATABASE_URL = os.environ.get("DATABASE_URL", "postgresql://postgres:postgres@localhost:5432/outages")
+DATABASE_URL = os.environ.get("DATABASE_URL", "postgresql://postgres:postgres@localhost:5433/outages")
 
 # LLM: "openai" or "anthropic"
 LLM_PROVIDER = os.environ.get("LLM_PROVIDER", "openai").lower()

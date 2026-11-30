@@ -52,7 +52,7 @@ the first weeks or months, and questions about later months return nothing. Use 
 
 Check the value formats (the questions assume full state names like `Illinois` and counties like `Cook`):
 ```bash
-psql postgresql://postgres:postgres@localhost:5432/outages -c "SELECT state, county_name, fips_code, timestamp FROM county_outage_events LIMIT 5"
+psql postgresql://postgres:postgres@localhost:5433/outages -c "SELECT state, county_name, fips_code, timestamp FROM county_outage_events LIMIT 5"
 ```
 If the format differs, update the reference SQL in `eval/questions.json`.
 
