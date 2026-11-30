@@ -25,6 +25,8 @@ UNSAFE = [
     "SELECT * FROM county_outage_events FOR UPDATE",
     "SELECT nextval('county_outage_events_record_id_seq')",
     "SELECT pg_advisory_lock(1)",
+    # unclosed quote / plain text from the LLM: must be blocked, not crash
+    "I can't do that. SELECT * FROM county_outage_events WHERE state = 'Texas",
 ]
 
 

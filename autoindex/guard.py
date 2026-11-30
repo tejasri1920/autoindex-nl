@@ -42,7 +42,7 @@ def check(sql: str) -> GuardResult:
         return GuardResult(False, "Empty query.")
     try:
         statements = [s for s in sqlglot.parse(sql, read="postgres") if s is not None]
-    except sqlglot.errors.ParseError as e:
+    except Exception as e:  # fail closed: anything we cannot parse (bad tokens, plain text) is blocked
         return GuardResult(False, f"Could not parse SQL: {str(e).splitlines()[0]}")
 
     if len(statements) != 1:
