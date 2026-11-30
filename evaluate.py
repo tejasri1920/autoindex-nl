@@ -53,12 +53,21 @@ UNSAFE = [
     "GRANT ALL ON county_outage_events TO public",
 ]
 
-# H2 selectivity sweep: one query shape, the time window gets wider step by step.
+# H2 selectivity sweep: one query shape (state filter + time window), made broader step by step.
+# First the Texas time window grows (1 day .. 12 months = 10% of the table); then two wider points
+# use 12 months for several states (the largest states by row count: ~25% and ~50% of the table).
+# All points can use the same (state, timestamp) index.
 SWEEP_SQL = ("SELECT MAX(customers_out) FROM county_outage_events "
-             "WHERE state = 'Texas' AND timestamp >= '2025-01-01' AND timestamp < '{end}'")
-SWEEP = [("S-1d", "1 day", "2025-01-02"), ("S-1w", "1 week", "2025-01-08"),
-         ("S-1m", "1 month", "2025-02-01"), ("S-3m", "3 months", "2025-04-01"),
-         ("S-6m", "6 months", "2025-07-01"), ("S-12m", "12 months", "2026-01-01")]
+             "WHERE state {states} AND timestamp >= '2025-01-01' AND timestamp < '{end}'")
+_TX = "= 'Texas'"
+_STATES_25 = "IN ('Texas', 'Virginia', 'Georgia', 'North Carolina')"
+_STATES_50 = ("IN ('Texas', 'Virginia', 'Georgia', 'North Carolina', 'Florida', 'California', 'Ohio', "
+              "'Pennsylvania', 'West Virginia', 'Michigan', 'Kentucky')")
+SWEEP = [("S-1d", "TX 1 day", _TX, "2025-01-02"), ("S-1w", "TX 1 week", _TX, "2025-01-08"),
+         ("S-1m", "TX 1 month", _TX, "2025-02-01"), ("S-3m", "TX 3 months", _TX, "2025-04-01"),
+         ("S-6m", "TX 6 months", _TX, "2025-07-01"), ("S-12m", "TX 12 months", _TX, "2026-01-01"),
+         ("S-4st", "4 states 12 months", _STATES_25, "2026-01-01"),
+         ("S-11st", "11 states 12 months", _STATES_50, "2026-01-01")]
 SWEEP_TUNE_ID = "S-1w"   # the agent tunes this sweep query itself before the sweep is re-measured
 
 HYPOTHESES = """## Hypotheses (decided before the run; the rules below are applied automatically)
@@ -70,8 +79,8 @@ Test: the 15 reference questions; queries whose filter matches < 1% of the table
 - Otherwise: partly supported.
 
 **H2. The more rows a filter matches, the smaller the speed-up; very broad filters go back to a Seq Scan or get slower.**
-Test: a sweep of one query (MAX(customers_out), state = 'Texas', time window 1 day ... 12 months), measured before
-tuning and again right after the agent tuned the 1-week version itself (so the only auto index is the matching
+Test: a sweep of one query (MAX(customers_out), state = 'Texas', time window 1 day ... 12 months, then 12 months for
+the 4 and the 11 largest states, about 25% and 50% of the table), measured before tuning and again right after the agent tuned the 1-week version itself (so the only auto index is the matching
 one it built), plus the 15 questions.
 - Supported if the rank (Spearman) correlation between "% of table matched" and speed-up over all measured queries
   is negative AND at the widest sweep window the speed-up is <= 1.5x or the planner chose a Seq Scan.
@@ -174,7 +183,7 @@ def main() -> None:
     (out / "hypotheses.md").write_text(f"Written at run start: {started:%Y-%m-%d %H:%M:%S}\n\n" + HYPOTHESES,
                                        encoding="utf-8")
     qs = json.loads(Path(args.questions).read_text(encoding="utf-8"))
-    sweep = [{"id": sid, "width": w, "sql": SWEEP_SQL.format(end=end)} for sid, w, end in SWEEP]
+    sweep = [{"id": sid, "width": w, "sql": SWEEP_SQL.format(states=st, end=end)} for sid, w, st, end in SWEEP]
 
     with db.connect() as conn, conn.cursor() as cur:
         cur.execute(f"SELECT count(*), pg_table_size('{config.TABLE}') FROM {config.TABLE}")
@@ -386,7 +395,7 @@ def main() -> None:
         ax.set_yscale("log")
         ax.set_xlabel("Rows matched by the filter (% of table, log scale)")
         ax.set_ylabel("Execution time (ms, log scale)")
-        ax.set_title("H2: Texas MAX(customers_out), time window 1 day to 12 months")
+        ax.set_title("H2: MAX(customers_out), filter widened from Texas 1 day to 11 states 12 months")
         ax.legend(fontsize=8)
         fig.tight_layout()
         fig.savefig(out / "h2_selectivity_sweep.png", dpi=150)
