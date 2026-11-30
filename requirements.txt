@@ -1,0 +1,9 @@
+psycopg[binary]>=3.1
+sqlglot>=25
+streamlit>=1.46
+pandas>=2.0
+matplotlib>=3.8
+tabulate>=0.9
+openai>=1.30
+anthropic>=0.30
+pytest>=8
