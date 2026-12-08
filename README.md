@@ -4,6 +4,36 @@ Ask questions about U.S. power outages in plain English. Every query is checked 
 run, and profiled; when a query is slow, a tuning agent tests an index with HypoPG and builds
 it only if it cuts the estimated cost by more than 50%.
 
+## What you need to run it
+
+**Software**
+- Docker Desktop (runs PostgreSQL 16 + HypoPG; no local PostgreSQL install needed)
+- Python 3.11 or newer (tested with 3.13) and Git
+- An Anthropic API key, only for English questions and the NL→SQL accuracy test.
+  "Write SQL" mode in the app and `python evaluate.py --skip-llm` work without a key.
+
+**Disk space** (measured with the full 2025 file)
+| Item | Size |
+|---|---|
+| `eaglei_outages_2025.csv` + `MCC.csv` | 1.4 GB |
+| Database: table (28.5 M rows) plus the 3 indexes the agent builds | about 4.1 GB on disk (table 2.65 GB, indexes 2.44 GB as PostgreSQL reports them) |
+| Docker image (PostgreSQL 16 + HypoPG) | 0.7 GB |
+| Python packages (`.venv`) | 0.5 GB |
+| **Total** | **about 7 GB; leave 10 GB free** |
+
+**Memory and CPU**
+- The database is set to use `shared_buffers=512MB` and `work_mem=64MB` (`docker-compose.yml`).
+- Tested on: Intel Core i5-8365U (4 cores / 8 threads), 31.8 GB RAM, NVMe SSD, Windows 11,
+  Docker Desktop (WSL2 VM with 8 CPUs and 15.5 GiB). Smaller machines should work but will be slower.
+
+**Time** (on the machine above)
+- Building the 3 indexes during the evaluation took 154 s in total (Cook County index alone: about 1 minute).
+- A full `python evaluate.py` run with the LLM took about 9 minutes.
+
+**Network**
+- One download of 1.4 GB (the data), plus Docker and pip packages on first setup.
+- Internet access during use only for the LLM calls.
+
 ## How the code maps to the proposal
 
 | Stage | File | What it does |
